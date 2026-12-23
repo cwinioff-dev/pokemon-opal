@@ -7,6 +7,16 @@ A standalone Game Boy Advance homebrew RPG. The first milestone covers a volcani
 ![Starter selection](pick.png)
 ![Ash Reef encounter](battle.png)
 
+## The Reef Bell update
+
+On desktop mGBA the default controls are arrows to move, X for A, Z for B, Enter for Start and Backspace for Select. Press X on the highlighted starter and X again after the elder speaks. Press Enter twice in the field to save.
+
+Press Start to check the optional Bell objective. Walk east along the safe path, then north to the blue stone. Bring the shell bell back to the elder in the white hat. In each subsequent reef encounter your first Tap raises mist that absorbs two points of incoming damage. The battle screen shows when it is available.
+
+![Mist effect in battle](mist.png)
+
+See [Design notes](DESIGN.md) for the three influences and next steps.
+
 ## Play
 
 Save Opal.gba to Files, then import it in Delta on iPhone or open it with mGBA. This build is silent. Tested in the mGBA libretro core. On-device Delta testing is pending.

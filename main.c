@@ -28,7 +28,9 @@ typedef struct {
  unsigned seq,seed;
  u8 x,y,map,lock,seen,count,over,battle,allowed,steps;
  Mon team[6],wild;
+ u8 bell,mist; // Occupy the two trailing padding bytes in the first release.
 } Game;
+_Static_assert(sizeof(Game)==48,"Save layout changed");
 static Game g;
 enum {TITLE,PICK,FIELD,FIGHT,PARTY,TALK,END,CONFIRM};
 static int mode,sel,option,valid,turn,after,delay;
@@ -133,7 +135,7 @@ static void field(void){
  if(!g.map)draw(112,76,16,20,elder);
  draw(16*g.x,16*g.y-4,16,20,hero);
  box(0,0,240,13,INK);text(5,1,g.map?"01 / ASH REEF":"CINDER PORT",WHITE);
- text(115,1,g.lock?"NUZLOCKE":"CLASSIC",GOLD);text(181,1,"START BAG",MINT);
+ text(115,1,g.lock?"NUZLOCKE":"CLASSIC",GOLD);text(181,1,"START LOG",MINT);
 }
 static void render(void){
  if(mode==TITLE||mode==PICK||mode==CONFIRM){
@@ -146,18 +148,21 @@ static void render(void){
   }
   panel(3,116,234,43);
   if(mode==TITLE){
-   text(12,122,valid?"A CONTINUE     START NEW GAME":"A CHOOSE A PARTNER",WHITE);
+   text(12,122,valid?"A CONTINUE     START NEW GAME":"A CHOOSE PARTNER   MGBA: X",WHITE);
    text(12,138,option?"SELECT  NEW RUN / NUZLOCKE ON":"SELECT  NEW RUN / NUZLOCKE OFF",GOLD);
   }else if(mode==CONFIRM){
    text(12,122,"REPLACE YOUR SAVE WITH THIS TEAM?",RED);text(12,138,"START YES      B BACK",WHITE);
   }else{
-   text(12,122,types[sel],GOLD);text(65,122,"< >   A TAKE   B BACK",WHITE);
-   text(12,138,option?"FIRST WILD ONLY / FAINT = LOST":"CLASSIC / HEAL AT THE RED ROOF",MINT);
+   text(12,122,types[sel],GOLD);text(65,122,"A TAKE (X)  B BACK (Z)",WHITE);
+   text(12,138,option?"FIRST WILD ONLY / FAINT = LOST":"CLASSIC   MGBA: USE ARROWS + X",MINT);
   }
  }else if(mode==FIGHT){
   dma(arena,screen);mon(g.wild.id,178,61);mon(g.team[0].id,59,104);
   stats(5,6,g.wild);stats(125,71,g.team[0]);
   panel(2,112,236,47);text(10,117,report,WHITE);
+  if(g.mist){
+   box(0,49,120,13,INK);text(4,50,"MIST: TAP BLOCKS 2",MINT);
+  }
   const char *cmd[]={moves[g.team[0].id],"TAP",g.allowed?"CATCH":"LOCKED","RUN"};
   for(int i=0;i<4;i++){
    box(9+i*56,134,53,17,i==sel?GOLD:0x4149);
@@ -174,8 +179,8 @@ static void render(void){
     if(!m.hp)text(143,y,g.lock?"LOST":"FAINT",RED);
     else {text(135,y,"HP",MINT);num(150,y,m.hp);text(164,y,"/",WHITE);num(172,y,maxhp(m));}
    }
-   text(24,121,g.lock&&g.seen?"REEF CATCH USED":"REEF CATCH OPEN",MINT);
-   text(24,137,"B CLOSE   SELECT SAVE",WHITE);
+   text(24,121,g.bell==2?"BELL FOUND / MIST UNLOCKED":g.bell?"BELL / RETURN TO PORT ELDER":"BELL / READ THE EAST REEF STONE",MINT);
+   text(24,137,g.lock&&g.seen?"B CLOSE   REEF CATCH USED":"B CLOSE   REEF CATCH OPEN",WHITE);
   }else if(mode==TALK||mode==END){
    panel(3,113,234,46);
    text(12,120,mode==END?"THE TIDE TOOK YOUR LAST PARTNER.":line1,GOLD);
@@ -191,11 +196,11 @@ static void begin(void){
  unsigned seq=g.seq;
  g=(Game){.seq=seq,.seed=turn+17,.x=6,.y=6,.lock=option,.count=1};
  g.team[0]=(Mon){sel,20,5,0};save();
- say("ELDER: THE SEA ONCE SWALLOWED FIRE.","EAST TO ASH REEF.  A TO TALK.",FIELD);
+ say("ELDER: THE SEA ONCE SWALLOWED FIRE.","EAST TO ASH REEF. START FOR LOG.",FIELD);
 }
 static void encounter(void){
  g.wild=(Mon){3+randomN(3),16,3,0};
- g.allowed=!g.lock||!g.seen;g.seen=1;g.battle=1;g.steps=0;
+ g.allowed=!g.lock||!g.seen;g.seen=1;g.battle=1;g.steps=0;g.mist=g.bell==2;
  sel=0;mode=FIGHT;report=g.allowed?"WILD! WEAKEN IT OR TRY CATCH.":"REEF LIMIT USED. NO MORE CATCHES.";
  save();
 }
@@ -230,6 +235,7 @@ static void battle(int k){
   w->hp-=damage;
  }
  int hit=3+randomN(3);
+ if(sel==1&&g.mist){hit-=2;g.mist=0;report="SEA MIST BLOCKED 2 DAMAGE!";}
  if(m->hp<=hit){
   m->hp=0;
   for(int i=1;i<g.count;i++)if(g.team[i].hp){
@@ -246,9 +252,20 @@ static void walk(int held,int k){
  if(k&A){
   if(!z&&y==5&&x==3){restore();save();say("CLINIC / TEAM HEALED.","YOUR JOURNEY WAS SAVED.",FIELD);}
   else if(!z&&((x==7&&(y==4||y==6))||(y==5&&(x==6||x==8))))
-   say("ELDER: WHEN THE REEF BELL RINGS,","THE SLEEPING ISLES BREATHE ASH.",FIELD);
+   {
+    if(g.bell==1){
+     g.bell=2;save();
+     say("ELDER: RING IT TO CALL SEA MIST.","FIRST TAP BLOCKS 2 DAMAGE AT REEF.",FIELD);
+    }else if(g.bell==2)say("ELDER: THE SEA LENT US THAT BELL.","ONE DAY IT WILL ASK FOR IT BACK.",FIELD);
+    else say("ELDER: I HEARD A BELL IN THE ASH.","CHECK THE BLUE STONE EAST OF HERE.",FIELD);
+   }
   else if(z&&x>=11&&x<=13&&y>=2&&y<=4)
-   say("THE FIRST SAILORS CARVED A VOW.","NEVER WAKE THE FIRE BELOW.",FIELD);
+   {
+    if(!g.bell){
+     g.bell=1;save();
+     say("A SHELL BELL RINGS UNDER THE STONE.","SHOW IT TO THE ELDER IN PORT.",FIELD);
+    }else say("THE FIRST SAILORS CARVED A VOW.","WHEN FIRE WAKES, CALL THE SEA.",FIELD);
+   }
   else say(z?"TALL GRASS HIDES WILD CREATURES.":"HEAL BELOW THE RED DOOR WITH A.",z?"WEST TO PORT. EAST TO THE STONE.":"EAST TO ROUTE 01. START FOR SAVE.",FIELD);
   return;
  }

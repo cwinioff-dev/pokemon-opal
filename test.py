@@ -59,7 +59,7 @@ def ram():
  return string_at(lib.retro_get_memory_data(0),32768)
 def game():
  data=ram()
- return max([data[i+1:i+47] for i in (0,128) if data[i]==167],key=lambda a:int.from_bytes(a[:4],'little'))
+ return max([data[i+1:i+49] for i in (0,128) if data[i]==167],key=lambda a:int.from_bytes(a[:4],'little'))
 def snap(name):
  img.resize((480,320),0).save(name+'.png')
 def reboot():
@@ -141,5 +141,19 @@ for _ in range(5):
  press(A)
 assert not game()[15] and game()[21]==1
 print('Third starter and wild victory OK')
+end()
+boot(bytes([255])*32768)
+press(A,R,R,A,A,*([R]*21),U,U,A)
+assert game()[46]==1,game()
+press(A,D,D,*([L]*20),A)
+assert game()[46]==2,game()
+reboot()
+press(*([R]*11))
+seek()
+assert game()[47]==1
+snap('mist')
+press(R,A)
+assert game()[47]==0 and 17<=game()[19]<=19
+print('Bell discovery, return, restart and first Tap shield OK')
 end()
 lib.retro_deinit()
